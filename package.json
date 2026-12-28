@@ -1,0 +1,21 @@
+{
+  "name": "aether-rift-moba",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "shared",
+    "server",
+    "client",
+    "admin"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev -w @moba/server",
+    "dev:client": "npm run dev -w @moba/client",
+    "dev:admin": "npm run dev -w @moba/admin",
+    "db:generate": "npm run db:generate -w @moba/server",
+    "db:push": "npm run db:push -w @moba/server",
+    "db:seed": "npm run db:seed -w @moba/server",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test -w @moba/shared && npm run test -w @moba/server"
+  }
+}

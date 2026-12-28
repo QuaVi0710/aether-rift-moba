@@ -1,0 +1,172 @@
+// Local dev uses SQLite for zero-config startup.
+// For production PostgreSQL: change provider to "postgresql" and point DATABASE_URL to Postgres.
+// All enum-like and JSON columns use validated String storage so SQLite <-> Postgres swaps need zero code changes.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  email        String   @unique
+  passwordHash String
+  displayName  String
+  avatarId     String   @default("default_01")
+  role         String   @default("PLAYER") // PLAYER | ADMIN
+  status       String   @default("OFFLINE") // OFFLINE | ONLINE | IN_LOBBY | IN_MATCH
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sentFriendRequests     Friend[]           @relation("FriendRequester")
+  receivedFriendRequests Friend[]           @relation("FriendAddressee")
+  matchParticipations    MatchParticipant[]
+  publishedConfigs       GameConfigMeta[]   @relation("ConfigPublisher")
+}
+
+model Friend {
+  id          String   @id @default(cuid())
+  requesterId String
+  addresseeId String
+  status      String   @default("PENDING") // PENDING | ACCEPTED | BLOCKED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  requester User @relation("FriendRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status])
+}
+
+model Champion {
+  id                  String   @id @default(cuid())
+  slug                String   @unique
+  name                String
+  title               String
+  role                String   // FIGHTER | MAGE | MARKSMAN | ASSASSIN | TANK | SUPPORT
+  resourceType        String   @default("MANA") // MANA | ENERGY | NONE
+  isPublished         Boolean  @default(true)
+  baseHp              Float
+  hpPerLevel          Float
+  baseResource        Float
+  resourcePerLevel    Float
+  baseAd              Float
+  adPerLevel          Float
+  baseArmor           Float
+  armorPerLevel       Float
+  baseMr              Float
+  mrPerLevel          Float
+  baseAttackSpeed     Float
+  attackSpeedPerLevel Float
+  attackRange         Float
+  moveSpeed           Float
+  visualConfigJson    String   // Validated by championVisualConfigSchema in @moba/shared
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  skills       Skill[]
+  participants MatchParticipant[]
+}
+
+model Skill {
+  id              String   @id @default(cuid())
+  championId      String?
+  slot            String   // PASSIVE | Q | W | E | R
+  name            String
+  description     String
+  archetype       String   // SKILLSHOT_LINEAR | SKILLSHOT_AOE | TARGETED_UNIT | DASH_BLINK | SELF_BUFF | CONE_SWEEP | CHANNEL_BEAM | SUMMON_ZONE
+  cooldownsJson   String   // number[]
+  costsJson       String   // number[]
+  range           Float
+  radius          Float    @default(0)
+  width           Float    @default(0)
+  projectileSpeed Float    @default(0)
+  castTime        Float    @default(0.25)
+  maxRank         Int      @default(5)
+  effectsJson     String   // EffectNode[] validated by @moba/shared
+  vfxConfigJson   String   // VfxConfig validated by @moba/shared
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  champion Champion? @relation(fields: [championId], references: [id], onDelete: SetNull)
+
+  @@index([championId, slot])
+}
+
+model Item {
+  id                 String   @id @default(cuid())
+  slug               String   @unique
+  name               String
+  description        String
+  tier               String   // BASIC | EPIC | LEGENDARY | MYTHIC | CONSUMABLE | TRINKET
+  totalCost          Int
+  isPublished        Boolean  @default(true)
+  statsJson          String   // PartialStatBlock validated by @moba/shared
+  recipeIdsJson      String   @default("[]") // string[] of component Item IDs
+  uniquePassiveName  String?
+  passiveEffectsJson String   @default("[]") // EffectNode[]
+  activeEffectsJson  String   @default("[]") // EffectNode[]
+  activeCooldown     Float    @default(0)
+  iconKey            String   @default("sword")
+  iconColor          String   @default("#d4af37")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Match {
+  id            String    @id @default(cuid())
+  mode          String    @default("NORMAL_5V5") // NORMAL_5V5 | CUSTOM
+  status        String    @default("CHAMP_SELECT") // CHAMP_SELECT | LOADING | IN_PROGRESS | COMPLETED | CANCELLED
+  winnerTeam    String?   // BLUE | RED
+  configVersion Int       @default(1)
+  durationSec   Int       @default(0)
+  startedAt     DateTime?
+  endedAt       DateTime?
+  createdAt     DateTime  @default(now())
+
+  participants MatchParticipant[]
+}
+
+model MatchParticipant {
+  id             String  @id @default(cuid())
+  matchId        String
+  userId         String? // null when controlled by Server Bot AI
+  isBot          Boolean @default(false)
+  botDifficulty  String? // EASY | MEDIUM | HARD
+  assignedLane   String? // TOP | JUNGLE | MID | BOT | SUPPORT
+  team           String  // BLUE | RED
+  championId     String
+  summonerSpell1 String  @default("FLASH")
+  summonerSpell2 String  @default("IGNITE")
+  kills          Int     @default(0)
+  deaths         Int     @default(0)
+  assists        Int     @default(0)
+  cs             Int     @default(0)
+  goldEarned     Int     @default(0)
+  damageDealt    Int     @default(0)
+  level          Int     @default(1)
+  itemsJson      String  @default("[]") // string[] of Item IDs
+
+  match    Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  champion Champion @relation(fields: [championId], references: [id])
+
+  @@index([matchId, team])
+  @@index([userId])
+}
+
+model GameConfigMeta {
+  id            Int      @id @default(autoincrement())
+  version       Int      @unique
+  publishedAt   DateTime @default(now())
+  publishedById String?
+  notes         String?
+
+  publishedBy User? @relation("ConfigPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+}

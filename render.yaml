@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: aether-rift-moba
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_SEED_EMAIL
+        value: admin@aetherrift.local
+      - key: ADMIN_SEED_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false

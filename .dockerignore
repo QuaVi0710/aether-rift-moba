@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+**/dist
+.git
+.env
+**/.env
+**/*.db
+**/*.db-journal
+assets/*.blend
+assets/*.blend1
+*.log
