@@ -67,9 +67,9 @@ gameServer.define('match', MatchRoom);
 
 async function bootstrap() {
   await gameConfigService.reload();
-  await gameServer.listen(port);
+  await gameServer.listen(port, '0.0.0.0');
   console.log(
-    `[server] listening on http://localhost:${port} (${GAME_CONSTANTS.SERVER_TICK_RATE}Hz authoritative MatchRoom ready)`,
+    `[server] listening on http://0.0.0.0:${port} (${GAME_CONSTANTS.SERVER_TICK_RATE}Hz authoritative MatchRoom ready)`,
   );
 }
 

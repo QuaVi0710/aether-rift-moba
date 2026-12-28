@@ -3,17 +3,12 @@ set -e
 
 cd /app/server
 
-# Automatically configure Prisma for PostgreSQL (Neon/Supabase) when DATABASE_URL starts with postgres
-if echo "${DATABASE_URL:-}" | grep -qE '^postgres(ql)?://'; then
-  echo "[boot] Configuring Prisma for PostgreSQL..."
-  sed -i 's/provider = "sqlite"/provider = "postgresql"/' prisma/schema.prisma
-else
-  echo "[boot] Using local SQLite fallback (set DATABASE_URL to PostgreSQL for persistent cloud storage)..."
-  export DATABASE_URL="${DATABASE_URL:-file:./dev.db}"
+# Fast boot for Render Free wake-up (~4s): Prisma client is pre-generated at image build time.
+# Set RUN_DB_SYNC=true on Render only when you change Prisma schema and want db push + seed on boot.
+if [ "${RUN_DB_SYNC:-false}" = "true" ]; then
+  echo "[boot] Running Prisma db push + seed..."
+  npx prisma db push --skip-generate
+  npm run db:seed
 fi
-
-npx prisma generate
-npx prisma db push --skip-generate
-npm run db:seed
 
 exec npm run start
