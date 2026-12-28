@@ -13,6 +13,7 @@ COPY admin/package.json ./admin/
 RUN npm ci || npm install
 
 # Copy source & build Client + Admin static bundles
+COPY tsconfig.base.json ./
 COPY shared ./shared
 COPY server ./server
 COPY client ./client
